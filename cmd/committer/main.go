@@ -8,12 +8,32 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 
 	"github.com/TangoEnSkai/committer-go/committer"
 	"github.com/TangoEnSkai/committer-go/committer/ai"
 	"github.com/urfave/cli/v2"
 )
+
+// Set by GoReleaser through -ldflags.
+var (
+	version = ""
+	commit  = ""
+	date    = ""
+)
+
+// versionString describes the running binary. Builds without GoReleaser, such
+// as go install, fall back to the module version recorded by the Go toolchain.
+func versionString() string {
+	if version != "" {
+		return fmt.Sprintf("%s (commit %s, built %s)", version, commit, date)
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
+		return info.Main.Version
+	}
+	return "(devel)"
+}
 
 const hookContent = `#!/bin/sh
 committer "$1"
@@ -43,9 +63,10 @@ func main() {
 	}
 
 	app := &cli.App{
-		Name:  "committer",
-		Usage: "Conventional Commits message validator",
-		Flags: []cli.Flag{formatFlag, suggestFlag},
+		Name:    "committer",
+		Usage:   "Conventional Commits message validator",
+		Version: versionString(),
+		Flags:   []cli.Flag{formatFlag, suggestFlag},
 		// Default action: hook mode — committer <path-to-commit-msg-file>
 		Action: func(c *cli.Context) error {
 			if c.NArg() < 1 {
@@ -518,7 +539,6 @@ func runCheck(count int, cfg committer.Config, format string) error {
 	}
 	return nil
 }
-
 
 // runChangelog generates a CHANGELOG from conventional commit history.
 func runChangelog(from, to, output, version string, strict bool) error {

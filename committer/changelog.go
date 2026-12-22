@@ -136,7 +136,7 @@ func FormatChangelog(sections []ChangelogSection, version string) string {
 				line = fmt.Sprintf("- %s: %s", e.Type, e.Description)
 			}
 			if e.Hash != "" {
-				line += fmt.Sprintf(" (%s)", e.Hash[:func(a, b int) int { if a < b { return a }; return b }(7, len(e.Hash))])
+				line += fmt.Sprintf(" (%s)", e.Hash[:min(7, len(e.Hash))])
 			}
 			sb.WriteString(line + "\n")
 		}

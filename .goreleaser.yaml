@@ -64,7 +64,8 @@ brews:
     homepage: "https://github.com/TangoEnSkai/committer-go"
     description: "Conventional Commits message validator with AI support"
     license: "MIT"
-    skip_upload: auto
+    # Without the tap token the release still publishes its archives.
+    skip_upload: '{{ if .Env.HOMEBREW_TAP_GITHUB_TOKEN }}auto{{ else }}true{{ end }}'
     install: |
       bin.install "committer"
     test: |
