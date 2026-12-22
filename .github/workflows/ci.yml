@@ -11,8 +11,10 @@ jobs:
     name: Test
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        go-version: ["1.21", "1.22"]
+        # go.mod sets the minimum version. Older toolchains would only download it.
+        go-version: ["1.24", "stable"]
 
     steps:
       - uses: actions/checkout@v4
@@ -24,6 +26,12 @@ jobs:
 
       - name: Verify modules
         run: go mod verify
+
+      - name: Check go.mod and go.sum are tidy
+        run: go mod tidy -diff
+
+      - name: Check formatting
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
 
       - name: Build
         run: go build ./...

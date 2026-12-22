@@ -9,9 +9,9 @@ import (
 
 func TestCheckCommitType(t *testing.T) {
 	tests := []struct {
-		name       string
-		input      committer.Message
-		wantOk     bool
+		name   string
+		input  committer.Message
+		wantOk bool
 	}{
 		// valid types
 		{"success/feat", "feat: add new feature", true},

@@ -69,16 +69,17 @@ feat: too short               # under 10 chars
 ### macOS (Homebrew)
 
 ```bash
-brew install TangoEnSkai/tap/committer-go
+brew install --HEAD TangoEnSkai/tap/committer-go
 ```
 
 ### via `go install`
 
 ```bash
-go install github.com/TangoEnSkai/committer-go/cmd/committer@latest
+go install github.com/TangoEnSkai/committer-go/cmd/committer@master
+```
 
 > The binary will be installed as `committer` in `$GOPATH/bin` (or `$HOME/go/bin`).
-```
+> There is no tagged release of the current code yet, so `@latest` does not work.
 
 ### from source
 
@@ -118,7 +119,7 @@ If your team uses [pre-commit](https://pre-commit.com), add this to your `.pre-c
 ```yaml
 repos:
   - repo: https://github.com/TangoEnSkai/committer-go
-    rev: v0.2.0
+    rev: <full commit SHA>   # no tagged release yet
     hooks:
       - id: committer-go
 ```
