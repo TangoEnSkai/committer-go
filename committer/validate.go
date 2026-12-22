@@ -17,7 +17,7 @@ func ValidateMessage(m Message, cfg Config) (errMsg string, ok bool) {
 		return errMsg, false
 	}
 
-	if errMsg, ok = PatternMatch(header); !ok {
+	if errMsg, ok = PatternMatchWithConfig(header, cfg); !ok {
 		return errMsg, false
 	}
 

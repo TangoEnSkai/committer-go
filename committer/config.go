@@ -37,8 +37,31 @@ type Config struct {
 // BodyConfig controls validation of the commit message body.
 type BodyConfig struct {
 	// MaxLineLength is the maximum allowed length for body lines.
-	// Default is 72. Set to 0 to disable.
+	// Default is 72. Set to 0 in the config file to disable the check; it is
+	// loaded as bodyLineLengthDisabled so it can be told apart from an unset value.
 	MaxLineLength int `yaml:"max_line_length"`
+}
+
+// bodyLineLengthDisabled marks a body line length limit that was turned off.
+const bodyLineLengthDisabled = -1
+
+// UnmarshalYAML keeps an explicit "max_line_length: 0" distinct from a missing key.
+func (b *BodyConfig) UnmarshalYAML(node *yaml.Node) error {
+	var raw struct {
+		MaxLineLength *int `yaml:"max_line_length"`
+	}
+	if err := node.Decode(&raw); err != nil {
+		return err
+	}
+	switch {
+	case raw.MaxLineLength == nil:
+		b.MaxLineLength = 0
+	case *raw.MaxLineLength <= 0:
+		b.MaxLineLength = bodyLineLengthDisabled
+	default:
+		b.MaxLineLength = *raw.MaxLineLength
+	}
+	return nil
 }
 
 // LengthConfig controls the minimum and maximum commit header length.

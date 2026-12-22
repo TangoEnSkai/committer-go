@@ -202,6 +202,9 @@ func runHook(path string, cfg committer.Config, format string, suggest bool) err
 		committer.Print(commitMsg, err.Error())
 		return cli.Exit("", 1)
 	}
+	if committer.IsGitGenerated(commitMsg) {
+		return nil
+	}
 	return runValidate(commitMsg, cfg, format, suggest)
 }
 
@@ -351,6 +354,10 @@ const committerYAMLSchema = `{
   "type": "object",
   "additionalProperties": false,
   "properties": {
+    "extends": {
+      "type": "string",
+      "description": "Path or http(s) URL of a base configuration to inherit from"
+    },
     "length": {
       "type": "object",
       "description": "Controls header length validation",
@@ -466,6 +473,9 @@ func runCheck(count int, cfg committer.Config, format string) error {
 	passed, failed := 0, 0
 	for _, subject := range lines {
 		msg := committer.Message(subject)
+		if committer.IsGitGenerated(msg) {
+			continue
+		}
 		errMsg, ok := committer.ValidateMessage(msg, cfg)
 		r := checkResult{Subject: subject, Valid: ok}
 		if !ok {

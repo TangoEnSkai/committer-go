@@ -29,7 +29,7 @@ func Suggest(m Message, cfg Config) []Suggestion {
 	// Collect which checks failed.
 	_, lengthOK := CheckLengthWithConfig(header, cfg)
 	_, typeOK := CheckCommitTypeWithConfig(header, cfg)
-	_, patternOK := PatternMatch(header)
+	_, patternOK := PatternMatchWithConfig(header, cfg)
 
 	if lengthOK && typeOK && patternOK {
 		// Nothing to suggest.

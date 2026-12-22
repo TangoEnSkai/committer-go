@@ -58,7 +58,7 @@ func ValidateMessageStructured(m Message, cfg Config) ValidationResult {
 		})
 	}
 
-	if errMsg, ok := PatternMatch(header); !ok {
+	if errMsg, ok := PatternMatchWithConfig(header, cfg); !ok {
 		result.Errors = append(result.Errors, ValidationError{
 			Code:    ErrInvalidFormat,
 			Message: errMsg,
