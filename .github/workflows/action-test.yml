@@ -5,7 +5,7 @@ on:
     branches: [master]
     paths: [action.yml, .github/workflows/action-test.yml]
   pull_request:
-    paths: [action.yml]
+    paths: [action.yml, .github/workflows/action-test.yml]
 
 jobs:
   test-action:
@@ -14,8 +14,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 20
+      - name: Create sample commits
+        run: |
+          git config user.name "action-test"
+          git config user.email "action-test@example.com"
+          git commit --allow-empty -m "feat: add first sample commit"
+          git commit --allow-empty -m "fix: add second sample commit"
       - name: Test committer-go action (commits mode)
         uses: ./
         with:
           validate: commits
-          count: 5
+          count: 2

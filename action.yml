@@ -12,9 +12,10 @@ inputs:
     required: false
     default: '10'
   version:
-    description: 'committer-go version to use (default: latest)'
+    description: 'Unused. The action builds the committer-go source at the ref you pin in "uses:"'
     required: false
-    default: 'latest'
+    default: ''
+    deprecationMessage: 'Pin the version through the action ref instead, e.g. TangoEnSkai/committer-go@<ref>'
 
 outputs:
   result:
@@ -24,47 +25,40 @@ outputs:
 runs:
   using: 'composite'
   steps:
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version-file: ${{ github.action_path }}/go.mod
+        cache: false
+
     - name: Install committer-go
       shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
       run: |
-        VERSION="${{ inputs.version }}"
-        OS=$(uname -s | tr '[:upper:]' '[:lower:]')
-        ARCH=$(uname -m)
-        case "$ARCH" in
-          x86_64) ARCH="amd64" ;;
-          aarch64|arm64) ARCH="arm64" ;;
-        esac
+        mkdir -p "$RUNNER_TEMP/committer-go"
+        go build -C "$ACTION_PATH" -o "$RUNNER_TEMP/committer-go/committer" ./cmd/committer
+        echo "$RUNNER_TEMP/committer-go" >> "$GITHUB_PATH"
 
-        if [ "$VERSION" = "latest" ]; then
-          VERSION=$(curl -s https://api.github.com/repos/TangoEnSkai/committer-go/releases/latest | grep '"tag_name"' | sed 's/.*"tag_name": *"\(.*\)".*/\1/')
-        fi
-
-        BINARY_NAME="committer-go_${OS}_${ARCH}.tar.gz"
-        URL="https://github.com/TangoEnSkai/committer-go/releases/download/${VERSION}/${BINARY_NAME}"
-
-        curl -sSL "$URL" -o committer.tar.gz
-        tar -xzf committer.tar.gz
-        chmod +x committer
-        sudo mv committer /usr/local/bin/committer
-        committer --version || echo "committer installed"
-
+    # Inputs and event data reach the script through env only. Expanding them
+    # inside the script body would let a pull request title run shell commands.
     - name: Validate commits
       id: validate
       shell: bash
+      env:
+        VALIDATE: ${{ inputs.validate }}
+        COUNT: ${{ inputs.count }}
+        PR_TITLE: ${{ github.event.pull_request.title }}
       run: |
-        if [ "${{ inputs.validate }}" = "pr-title" ]; then
-          TITLE="${{ github.event.pull_request.title }}"
-          if committer lint "$TITLE"; then
-            echo "result=passed" >> $GITHUB_OUTPUT
-          else
-            echo "result=failed" >> $GITHUB_OUTPUT
-            exit 1
-          fi
+        if [ "$VALIDATE" = "pr-title" ]; then
+          set -- lint -- "$PR_TITLE"
         else
-          if committer check --count ${{ inputs.count }}; then
-            echo "result=passed" >> $GITHUB_OUTPUT
-          else
-            echo "result=failed" >> $GITHUB_OUTPUT
-            exit 1
-          fi
+          set -- check --count "$COUNT"
+        fi
+
+        if committer "$@"; then
+          echo "result=passed" >> "$GITHUB_OUTPUT"
+        else
+          echo "result=failed" >> "$GITHUB_OUTPUT"
+          exit 1
         fi
