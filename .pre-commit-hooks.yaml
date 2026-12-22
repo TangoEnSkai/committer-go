@@ -4,5 +4,5 @@
   language: golang
   entry: committer
   args: []
+  # pre-commit passes the path of the commit message file as the only argument.
   stages: [commit-msg]
-  pass_filenames: false
