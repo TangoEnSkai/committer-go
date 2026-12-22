@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -27,6 +28,11 @@ var formatFlag = &cli.StringFlag{
 var suggestFlag = &cli.BoolFlag{
 	Name:  "suggest",
 	Usage: "Print suggested corrections when validation fails",
+}
+
+var forceFlag = &cli.BoolFlag{
+	Name:  "force",
+	Usage: "Replace an existing commit-msg hook that committer-go did not write",
 }
 
 func main() {
@@ -63,16 +69,18 @@ func main() {
 			},
 			{
 				Name:  "install",
-				Usage: "Install the commit-msg hook into the nearest .git directory",
+				Usage: "Install the commit-msg hook into the current repository",
+				Flags: []cli.Flag{forceFlag},
 				Action: func(c *cli.Context) error {
-					return runInstall()
+					return runInstall(c.Bool("force"))
 				},
 			},
 			{
 				Name:  "init",
 				Usage: "Create .committer.yaml config, install git hook, and create .githooks/commit-msg",
+				Flags: []cli.Flag{forceFlag},
 				Action: func(c *cli.Context) error {
-					return runInit()
+					return runInit(c.Bool("force"))
 				},
 			},
 			{
@@ -226,24 +234,45 @@ func runValidate(msg committer.Message, cfg committer.Config, format string, sug
 	return nil
 }
 
-// runInstall writes the commit-msg hook to .git/hooks/commit-msg.
-func runInstall() error {
-	gitDir, err := findGitDir(".")
+// runInstall writes the commit-msg hook to the hooks directory git uses.
+func runInstall(force bool) error {
+	hooksDir, err := gitHooksDir()
 	if err != nil {
-		return cli.Exit(fmt.Sprintf("could not find .git directory: %v", err), 1)
+		return cli.Exit(err.Error(), 1)
 	}
 
-	hooksDir := filepath.Join(gitDir, "hooks")
 	if err := os.MkdirAll(hooksDir, 0o755); err != nil {
 		return cli.Exit(fmt.Sprintf("could not create hooks directory: %v", err), 1)
 	}
 
 	hookPath := filepath.Join(hooksDir, "commit-msg")
-	if err := os.WriteFile(hookPath, []byte(hookContent), 0o755); err != nil {
-		return cli.Exit(fmt.Sprintf("could not write hook file: %v", err), 1)
+	if err := writeHook(hookPath, force); err != nil {
+		return cli.Exit(err.Error(), 1)
 	}
 
 	fmt.Printf("installed commit-msg hook at %s\n", hookPath)
+	return nil
+}
+
+// writeHook writes the hook to path. A hook with other content is somebody
+// else's work, so it is only replaced when force is set.
+func writeHook(path string, force bool) error {
+	existing, err := os.ReadFile(path)
+	switch {
+	case err == nil && string(existing) != hookContent && !force:
+		return fmt.Errorf("%s already exists and was not written by committer-go; use --force to replace it", path)
+	case err != nil && !errors.Is(err, os.ErrNotExist):
+		return fmt.Errorf("could not read existing hook: %w", err)
+	}
+
+	if err := os.WriteFile(path, []byte(hookContent), 0o755); err != nil {
+		return fmt.Errorf("could not write hook file: %w", err)
+	}
+	// WriteFile keeps the mode of an existing file, and git skips hooks that
+	// are not executable.
+	if err := os.Chmod(path, 0o755); err != nil {
+		return fmt.Errorf("could not make hook executable: %w", err)
+	}
 	return nil
 }
 
@@ -258,12 +287,8 @@ types:
   extra: [] # add project-specific types here, e.g. [wip, release]
 `
 
-const githookContent = `#!/bin/sh
-committer "$1"
-`
-
 // runInit creates .committer.yaml, installs the git hook, and creates .githooks/commit-msg.
-func runInit() error {
+func runInit(force bool) error {
 	// 1. Create .committer.yaml
 	const configFile = ".committer.yaml"
 	if _, err := os.Stat(configFile); err == nil {
@@ -276,7 +301,7 @@ func runInit() error {
 	}
 
 	// 2. Install git hook
-	if err := runInstall(); err != nil {
+	if err := runInstall(force); err != nil {
 		return err
 	}
 
@@ -285,8 +310,8 @@ func runInit() error {
 		return cli.Exit(fmt.Sprintf("could not create .githooks directory: %v", err), 1)
 	}
 	githookPath := filepath.Join(".githooks", "commit-msg")
-	if err := os.WriteFile(githookPath, []byte(githookContent), 0o755); err != nil {
-		return cli.Exit(fmt.Sprintf("could not write %s: %v", githookPath, err), 1)
+	if err := writeHook(githookPath, force); err != nil {
+		return cli.Exit(err.Error(), 1)
 	}
 	fmt.Printf("created %s for team sharing\n", githookPath)
 	fmt.Println()
@@ -516,25 +541,14 @@ func runChangelog(from, to, output, version string, strict bool) error {
 	return nil
 }
 
-// findGitDir walks up from dir looking for a .git directory.
-func findGitDir(dir string) (string, error) {
-	abs, err := filepath.Abs(dir)
+// gitHooksDir asks git where hooks live, which also covers linked worktrees,
+// submodules and core.hooksPath.
+func gitHooksDir() (string, error) {
+	out, err := exec.Command("git", "rev-parse", "--git-path", "hooks").Output()
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("could not find the git hooks directory, is this a git repository? %w", err)
 	}
-
-	for {
-		candidate := filepath.Join(abs, ".git")
-		if info, err := os.Stat(candidate); err == nil && info.IsDir() {
-			return candidate, nil
-		}
-
-		parent := filepath.Dir(abs)
-		if parent == abs {
-			return "", fmt.Errorf(".git directory not found")
-		}
-		abs = parent
-	}
+	return strings.TrimRight(string(out), "\r\n"), nil
 }
 
 func runAISuggest(c *cli.Context, cfg committer.Config) error {
