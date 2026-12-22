@@ -8,7 +8,7 @@ import (
 )
 
 func TestPatternMatch(t *testing.T) {
-	const pattern = `^(BREAKING CHANGE|build|chore|ci|deps|docs|feat|fix|perf|refactor|revert|style|test)(\([a-zA-Z0-9 _\-]+\))?!?: [\w \-.,!':/@()]+$`
+	const pattern = `^(BREAKING CHANGE|build|chore|ci|deps|docs|feat|fix|perf|refactor|revert|style|test)(\([a-zA-Z0-9 _\-]+\))?!?: \S.*$`
 
 	errorMessage := fmt.Sprintf("invalid commit message. \n\tmust follow this rule: %v\n\t\t", pattern)
 
@@ -31,7 +31,12 @@ func TestPatternMatch(t *testing.T) {
 		{"success/apostrophe in subject", "fix: don't crash on nil", "", true},
 		{"success/dot in subject", "docs: update README.md", "", true},
 		{"success/slash in subject", "fix: update src/main.go", "", true},
+		{"success/squash merge suffix", "fix: remove seed files (#74)", "", true},
+		{"success/quotes and symbols", "docs: explain `100%` \"fast\" & <safe> mode; done?", "", true},
+		{"success/non-ASCII", "feat: 로그인 화면 추가", "", true},
 		// invalid
+		{"failed/empty description", "feat: ", errorMessage, false},
+		{"failed/blank description", "feat:   ", errorMessage, false},
 		{"failed/unknown type", "performance: is not valid type", errorMessage, false},
 		{"failed/missing colon space", "feat add feature", errorMessage, false},
 		{"failed/no space after colon", "fix:fix the bug", errorMessage, false},

@@ -1,6 +1,9 @@
 package committer
 
-import "fmt"
+import (
+	"fmt"
+	"unicode/utf8"
+)
 
 const (
 	maxLength = 60 // default maximum length of a commit message
@@ -16,7 +19,7 @@ func CheckLength(m Message) (errStr string, ok bool) {
 
 // CheckLengthWithConfig checks the length using the given Config.
 func CheckLengthWithConfig(m Message, cfg Config) (errStr string, ok bool) {
-	l := len(m)
+	l := utf8.RuneCountInString(string(m))
 
 	if l < cfg.Length.Min {
 		return fmt.Sprintf("\tthe commit `%s` is too short: got(%d), need >= (%d)", m, l, cfg.Length.Min), false

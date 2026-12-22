@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 var (
@@ -33,7 +34,7 @@ func ValidateFullMessage(m Message, cfg Config) ([]ValidationError, bool) {
 	if errMsg, ok := CheckCommitTypeWithConfig(header, cfg); !ok {
 		errs = append(errs, ValidationError{Code: ErrInvalidType, Message: errMsg})
 	}
-	if errMsg, ok := PatternMatch(header); !ok {
+	if errMsg, ok := PatternMatchWithConfig(header, cfg); !ok {
 		errs = append(errs, ValidationError{Code: ErrInvalidFormat, Message: errMsg})
 	}
 
@@ -49,12 +50,12 @@ func ValidateFullMessage(m Message, cfg Config) ([]ValidationError, bool) {
 		// Rule 2: body line length (warn, not hard fail — still a ValidationError but code is distinct).
 		if cfg.Body.MaxLineLength > 0 {
 			for i, line := range lines[2:] {
-				if len(line) > cfg.Body.MaxLineLength {
+				if n := utf8.RuneCountInString(line); n > cfg.Body.MaxLineLength {
 					errs = append(errs, ValidationError{
 						Code: ErrBodyLineLengthCode,
 						Message: fmt.Sprintf(
 							"body line %d exceeds %d characters (got %d): %q",
-							i+3, cfg.Body.MaxLineLength, len(line), line,
+							i+3, cfg.Body.MaxLineLength, n, line,
 						),
 					})
 				}
@@ -63,8 +64,8 @@ func ValidateFullMessage(m Message, cfg Config) ([]ValidationError, bool) {
 	}
 
 	// Rule 4: if header has '!', suggest BREAKING CHANGE footer.
-	headerStr := string(header)
-	hasBreakingBang := strings.Contains(headerStr, "!")
+	prefix, _, _ := strings.Cut(string(header), ":")
+	hasBreakingBang := strings.HasSuffix(prefix, "!")
 	if hasBreakingBang {
 		hasBreakingFooter := false
 		for _, line := range lines[1:] {
